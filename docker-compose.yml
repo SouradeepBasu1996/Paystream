@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: paystream-postgres
+    environment:
+      POSTGRES_USER: paystream
+      POSTGRES_PASSWORD: paystream_local
+      POSTGRES_DB: account_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+volumes:
+  pg_data:
