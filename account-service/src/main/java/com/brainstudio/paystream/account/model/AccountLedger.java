@@ -12,6 +12,7 @@ import java.time.Instant;
                 {"transaction_id", "transaction_type"}))
 @Getter
 @Setter
+@Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class AccountLedger {
