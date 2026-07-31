@@ -17,4 +17,9 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleInsufficientFunds(InsufficientFundsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
+
+    @ExceptionHandler(AccountCreationException.class)
+    public ProblemDetail handleAccountCreationExp(AccountCreationException ex){
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
 }

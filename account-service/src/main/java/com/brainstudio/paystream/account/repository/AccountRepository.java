@@ -16,4 +16,9 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
             "WHERE a.id = :id AND a.balance >= :amount")
     int debit(@Param("id") Long id, @Param("amount") BigDecimal amount);
 
+    @Modifying
+    @Query("UPDATE Account a SET a.balance = a.balance + :amount " +
+            "WHERE a.id = :id")
+    int credit(@Param("id") Long id, @Param("amount") BigDecimal amount);
+
 }

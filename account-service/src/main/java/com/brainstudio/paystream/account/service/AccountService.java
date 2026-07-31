@@ -1,6 +1,9 @@
 package com.brainstudio.paystream.account.service;
 
+import com.brainstudio.paystream.account.dto.AccountRequestDto;
+import com.brainstudio.paystream.account.dto.CreditRequest;
 import com.brainstudio.paystream.account.dto.DebitRequest;
+import com.brainstudio.paystream.account.exception.AccountCreationException;
 import com.brainstudio.paystream.account.exception.AccountNotFoundException;
 import com.brainstudio.paystream.account.exception.InsufficientFundsException;
 import com.brainstudio.paystream.account.model.Account;
@@ -10,9 +13,12 @@ import com.brainstudio.paystream.account.repository.AccountLedgerRepository;
 import com.brainstudio.paystream.account.repository.AccountRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @RequiredArgsConstructor
@@ -50,5 +56,50 @@ public class AccountService {
     }
     private boolean accountExistsCheck(Long accountId){
         return accountRepository.existsById(accountId);
+    }
+
+    @Transactional
+    public AccountLedger credit(CreditRequest creditRequest){
+        if(ledgerRepository.findByTransactionIdAndTransactionType(creditRequest.transactionId(),
+                TransactionType.CREDIT).isPresent()){
+            return ledgerRepository.findByTransactionIdAndTransactionType(creditRequest.transactionId(), TransactionType.CREDIT).get();
+        }
+        if(accountRepository.credit(creditRequest.accountId(),creditRequest.amount())==0){
+            throw new AccountNotFoundException("Account : "+creditRequest.accountId()+" does not exist");
+        }
+        Account account = accountRepository.getReferenceById(creditRequest.accountId());
+        AccountLedger accountLedger= AccountLedger.builder()
+                .account(account)
+                .amount(creditRequest.amount())
+                .transactionId(creditRequest.transactionId())
+                .transactionType(TransactionType.CREDIT)
+                .timeStamp(Instant.now())
+                .build();
+
+        return ledgerRepository.save(accountLedger);
+    }
+
+    @Transactional
+    public Account createAccount(AccountRequestDto accountRequestDto){
+        int max_attempt = 5;
+        for(int attempt=1;attempt<=max_attempt;attempt++){
+            try {
+                Account account = Account.builder()
+                        .accountNumber(generateAccountNumber())
+                        .currency(accountRequestDto.currency())
+                        .balance(BigDecimal.ZERO)
+                        .build();
+                return accountRepository.saveAndFlush(account);
+            }
+            catch (DataIntegrityViolationException ex){
+
+            }
+        }
+        throw  new AccountCreationException("Unique Account Number could not be created");
+    }
+
+    private String generateAccountNumber() {
+        long number = ThreadLocalRandom.current().nextLong(1_000_000_000L, 10_000_000_000L);
+        return "ACC-" + number;
     }
 }

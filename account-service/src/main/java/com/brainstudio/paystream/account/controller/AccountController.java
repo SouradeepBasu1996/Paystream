@@ -1,17 +1,13 @@
 package com.brainstudio.paystream.account.controller;
 
-import com.brainstudio.paystream.account.dto.DebitBody;
-import com.brainstudio.paystream.account.dto.DebitRequest;
-import com.brainstudio.paystream.account.dto.DebitResponse;
+import com.brainstudio.paystream.account.dto.*;
+import com.brainstudio.paystream.account.model.Account;
 import com.brainstudio.paystream.account.model.AccountLedger;
 import com.brainstudio.paystream.account.service.AccountService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/accounts")
@@ -23,9 +19,9 @@ public class AccountController {
     @PostMapping("/{accountId}/debits")
     public ResponseEntity<DebitResponse> debit(@PathVariable("accountId") Long accountId,
                                                @RequestHeader("Idempotency-Key") String transactionId,
-                                               @RequestBody DebitBody debitBody){
+                                               @RequestBody TransactionBody transactionBody){
 
-        DebitRequest debitRequest =new DebitRequest(accountId,transactionId,debitBody.amount());
+        DebitRequest debitRequest =new DebitRequest(accountId,transactionId, transactionBody.amount());
 
         AccountLedger accountLedgerResponse = accountService.debit(debitRequest);
 
@@ -36,4 +32,35 @@ public class AccountController {
 
         return new ResponseEntity<>(debitResponse, HttpStatus.CREATED);
     }
+
+    @PostMapping("/{accountId}/credits")
+    public ResponseEntity<CreditResponse> credit(@PathVariable("accountId") Long accountId,
+                                                 @RequestHeader("Idempotency-Key") String transactionId,
+                                                 @RequestBody TransactionBody transactionBody){
+        CreditRequest creditRequest= new CreditRequest(accountId,transactionId, transactionBody.amount());
+
+        AccountLedger accountLedgerResponse = accountService.credit(creditRequest);
+
+        CreditResponse creditResponse = new CreditResponse(
+                accountLedgerResponse.getId(),
+                accountId,
+                accountLedgerResponse.getAmount(),
+                accountLedgerResponse.getTransactionType(),
+                accountLedgerResponse.getTimeStamp());
+
+        return new ResponseEntity<>(creditResponse,HttpStatus.CREATED);
+    }
+
+    @PostMapping
+    public ResponseEntity<AccountResponseDto> createAccount(@RequestBody AccountRequestDto request){
+
+        Account account = accountService.createAccount(request);
+        AccountResponseDto accountResponseDto = new AccountResponseDto(account.getId(),
+                account.getAccountNumber(),
+                account.getCurrency(),
+                account.getBalance());
+
+        return new ResponseEntity<>(accountResponseDto,HttpStatus.CREATED);
+    }
+
 }
