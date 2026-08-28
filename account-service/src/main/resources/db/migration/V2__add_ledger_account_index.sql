@@ -1,0 +1,1 @@
+CREATE INDEX idx_ledger_account_id ON account_ledger(account_id);

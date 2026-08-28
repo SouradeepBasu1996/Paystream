@@ -2,12 +2,16 @@ package com.brainstudio.paystream.account.controller;
 
 import com.brainstudio.paystream.account.dto.*;
 import com.brainstudio.paystream.account.model.Account;
+import com.brainstudio.paystream.account.model.AccountHolder;
 import com.brainstudio.paystream.account.model.AccountLedger;
+import com.brainstudio.paystream.account.service.AccountHolderService;
 import com.brainstudio.paystream.account.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/accounts")
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 public class AccountController {
 
     private final AccountService accountService;
+    private final AccountHolderService accountHolderService;
 
     @PostMapping("/{accountId}/debits")
     public ResponseEntity<DebitResponse> debit(@PathVariable("accountId") Long accountId,
@@ -61,6 +66,12 @@ public class AccountController {
                 account.getBalance());
 
         return new ResponseEntity<>(accountResponseDto,HttpStatus.CREATED);
+    }
+
+    @GetMapping("/{account_id}/holders")
+    public ResponseEntity<List<HolderDto>> getAccountHolders(@PathVariable(value = "account_id") Long accountId){
+       List<HolderDto> accountHolderList = accountHolderService.findAllHolders(accountId);
+       return new ResponseEntity<>(accountHolderList,HttpStatus.OK);
     }
 
 }
