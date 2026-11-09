@@ -32,15 +32,15 @@ public class AccountService {
         if(ledgerRepository.findByTransactionIdAndTransactionType(debitRequest.transactionId(),
                 TransactionType.DEBIT).isEmpty()){
 
-            if(accountRepository.debit(debitRequest.accountId(), debitRequest.amount())==0){
-                if(!accountExistsCheck(debitRequest.accountId())){
-                    throw new AccountNotFoundException("Account : "+debitRequest.accountId()+" does not exist");
+            if(accountRepository.debit(debitRequest.accountNumber(), debitRequest.amount())==0){
+                if(!accountExistsCheck(debitRequest.accountNumber())){
+                    throw new AccountNotFoundException("Account : "+debitRequest.accountNumber()+" does not exist");
                 }
                 else {
-                    throw new InsufficientFundsException("Account : "+debitRequest.accountId()+" has insufficient balance");
+                    throw new InsufficientFundsException("Account : "+debitRequest.accountNumber()+" has insufficient balance");
                 }
             }
-            Account account = accountRepository.getReferenceById(debitRequest.accountId());
+            Account account = accountRepository.findByAccountNumber(debitRequest.accountNumber()).get();
             AccountLedger accountLedger = AccountLedger.builder()
                     .account(account)
                     .amount(debitRequest.amount())
@@ -54,8 +54,8 @@ public class AccountService {
         return ledgerRepository.findByTransactionIdAndTransactionType(debitRequest.transactionId(), TransactionType.DEBIT).get();
 
     }
-    private boolean accountExistsCheck(Long accountId){
-        return accountRepository.existsById(accountId);
+    private boolean accountExistsCheck(String accountNumber){
+        return accountRepository.existsByAccountNumber(accountNumber);
     }
 
     @Transactional
@@ -64,10 +64,10 @@ public class AccountService {
                 TransactionType.CREDIT).isPresent()){
             return ledgerRepository.findByTransactionIdAndTransactionType(creditRequest.transactionId(), TransactionType.CREDIT).get();
         }
-        if(accountRepository.credit(creditRequest.accountId(),creditRequest.amount())==0){
-            throw new AccountNotFoundException("Account : "+creditRequest.accountId()+" does not exist");
+        if(accountRepository.credit(creditRequest.accountNumber(),creditRequest.amount())==0){
+            throw new AccountNotFoundException("Account : "+creditRequest.accountNumber()+" does not exist");
         }
-        Account account = accountRepository.getReferenceById(creditRequest.accountId());
+        Account account = accountRepository.findByAccountNumber(creditRequest.accountNumber()).get();
         AccountLedger accountLedger= AccountLedger.builder()
                 .account(account)
                 .amount(creditRequest.amount())
@@ -92,7 +92,6 @@ public class AccountService {
                 return accountRepository.saveAndFlush(account);
             }
             catch (DataIntegrityViolationException ex){
-
             }
         }
         throw  new AccountCreationException("Unique Account Number could not be created");

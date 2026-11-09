@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 public record CreditResponse(Long ledgerId,
-                             Long accountId,
+                             String accountNumber,
                              BigDecimal amount,
                              TransactionType transactionType,
                              Instant timeStamp) {

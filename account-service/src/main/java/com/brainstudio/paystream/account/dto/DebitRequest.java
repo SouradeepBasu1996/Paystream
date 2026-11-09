@@ -8,6 +8,6 @@ import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 
 
-public record DebitRequest(@NotNull Long accountId,
+public record DebitRequest(@NotNull String accountNumber,
                            @NotBlank String transactionId,
                            @Positive BigDecimal amount){}

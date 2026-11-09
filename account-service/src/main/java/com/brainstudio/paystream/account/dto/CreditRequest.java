@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
 
-public record CreditRequest(@NotNull Long accountId,
+public record CreditRequest(@NotNull String accountNumber,
                             @NotBlank String transactionId,
                             @Positive BigDecimal amount) {
 }

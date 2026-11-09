@@ -16,6 +16,6 @@ public interface AccountHolderRepository extends JpaRepository<AccountHolder, Lo
     @EntityGraph(attributePaths = "customer")
     List<AccountHolder> findByAccount_Id(Long accountId);
 
-    @Query("SELECT ah FROM AccountHolder ah JOIN FETCH ah.customer WHERE ah.account.id = :accountId")
-    List<AccountHolder> findByAccountIdWithCustomer(@Param("accountId") Long accountId);
+    @Query("SELECT ah FROM AccountHolder ah JOIN FETCH ah.customer WHERE ah.account.id = :accountNumber")
+    List<AccountHolder> findByAccountIdWithCustomer(@Param("accountNumber") Long accountId);
 }

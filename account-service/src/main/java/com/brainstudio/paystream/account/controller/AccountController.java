@@ -22,34 +22,34 @@ public class AccountController {
     private final AccountService accountService;
     private final AccountHolderService accountHolderService;
 
-    @PostMapping("/{accountId}/debits")
-    public ResponseEntity<DebitResponse> debit(@PathVariable("accountId") Long accountId,
+    @PostMapping("/{accountNumber}/debits")
+    public ResponseEntity<DebitResponse> debit(@PathVariable("accountNumber") String accountNumber,
                                                @RequestHeader("Idempotency-Key") String transactionId,
                                                @RequestBody TransactionBody transactionBody){
 
-        DebitRequest debitRequest =new DebitRequest(accountId,transactionId, transactionBody.amount());
+        DebitRequest debitRequest =new DebitRequest(accountNumber,transactionId, transactionBody.amount());
 
         AccountLedger accountLedgerResponse = accountService.debit(debitRequest);
 
         DebitResponse debitResponse =new DebitResponse(accountLedgerResponse.getId(),
-        accountId,
+        accountNumber,
         accountLedgerResponse.getAmount(),
         accountLedgerResponse.getTransactionType(), accountLedgerResponse.getTimeStamp());
 
         return new ResponseEntity<>(debitResponse, HttpStatus.CREATED);
     }
 
-    @PostMapping("/{accountId}/credits")
-    public ResponseEntity<CreditResponse> credit(@PathVariable("accountId") Long accountId,
+    @PostMapping("/{accountNumber}/credits")
+    public ResponseEntity<CreditResponse> credit(@PathVariable("accountNumber") String accountNumber,
                                                  @RequestHeader("Idempotency-Key") String transactionId,
                                                  @RequestBody TransactionBody transactionBody){
-        CreditRequest creditRequest= new CreditRequest(accountId,transactionId, transactionBody.amount());
+        CreditRequest creditRequest= new CreditRequest(accountNumber,transactionId, transactionBody.amount());
 
         AccountLedger accountLedgerResponse = accountService.credit(creditRequest);
 
         CreditResponse creditResponse = new CreditResponse(
                 accountLedgerResponse.getId(),
-                accountId,
+                accountNumber,
                 accountLedgerResponse.getAmount(),
                 accountLedgerResponse.getTransactionType(),
                 accountLedgerResponse.getTimeStamp());
