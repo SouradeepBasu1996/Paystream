@@ -9,4 +9,5 @@ public interface TransactionRepository extends JpaRepository<Transaction,Long> {
 
     Optional<Transaction> findByIdempotencyKey(String idempotencyKey);
     Boolean existsByIdempotencyKey(String idempotencyKey);
+    Optional<Transaction> findByTransactionReference(String transactionReference);
 }

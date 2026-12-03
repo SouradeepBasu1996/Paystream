@@ -26,6 +26,7 @@ public class TransactionService {
     private final TransactionRepository repository;
     private final AccountServiceClient accountServiceClient;
     private final EventPublisher eventPublisher;
+    private final TransactionStateService transactionStateService;
 
     public PaymentResponse initatePayment(PaymentRequest paymentRequest, String idempotencyKey,String jwt){
 
@@ -69,12 +70,7 @@ public class TransactionService {
         if(debitResult.equals(DebitResult.SUCCESS)){
             CreditResult creditResult = accountServiceClient.credit(paymentRequest.toAccountNumber(), paymentRequest.amount(),transaction.getTransactionReference(),jwt);
             if (creditResult.equals(CreditResult.SUCCESS)){
-                transaction.setStatus(Status.SCREENING);
-                repository.save(transaction);
-
-                eventPublisher.publish("payment-events",
-                        transaction.getFromAccountNumber(),
-                        "{\"transactionReference\":\"" + transaction.getTransactionReference() + "\",\"status\":\"SCREENING\"}");
+               transactionStateService.recordTransaction(transaction);
             }
             else {
                 transaction.setUpdatedAt(Instant.now());
@@ -107,10 +103,5 @@ public class TransactionService {
     private String generateTransactionReference(){
         long number = ThreadLocalRandom.current().nextLong(1_000_000_000L, 10_000_000_000L);
         return "TNX-" + number;
-    }
-
-    @Transactional
-    private void recordTransaction(Transaction transaction){
-
     }
 }
