@@ -21,6 +21,7 @@ public class FraudVerdictConsumer {
 
     private final ObjectMapper objectMapper;
     private final TransactionRepository transactionRepository;
+    private final TransactionStateService transactionStateService;
 
     @KafkaListener(topics = "fraud-results", groupId = "transaction-service")
     @Transactional
@@ -37,9 +38,8 @@ public class FraudVerdictConsumer {
             else if(transaction.get().getStatus().equals(Status.SCREENING)){
                 Transaction tnx = transaction.get();
                 tnx.setStatus(verdict.status());
-                tnx.setUpdatedAt(Instant.now());
                 log.info("FRAUD VERDICT for transaction : {} found : {}",tnx.getTransactionReference(),tnx.getStatus());
-                transactionRepository.save(tnx);
+                transactionStateService.recordFinalStatus(tnx);
             }
             else{
                 log.info("Ignoring verdict for  : {}, already : {}",verdict.transactionReference(),transaction.get().getStatus());

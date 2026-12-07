@@ -5,17 +5,21 @@ import com.brainstudio.paystream.transaction.client.CreditResult;
 import com.brainstudio.paystream.transaction.client.DebitResult;
 import com.brainstudio.paystream.transaction.dto.PaymentRequest;
 import com.brainstudio.paystream.transaction.dto.PaymentResponse;
-import com.brainstudio.paystream.transaction.kafka.EventPublisher;
+import com.brainstudio.paystream.transaction.model.EventType;
+import com.brainstudio.paystream.transaction.model.OutboxEvent;
 import com.brainstudio.paystream.transaction.model.Status;
 import com.brainstudio.paystream.transaction.model.Transaction;
+import com.brainstudio.paystream.transaction.repository.OutboxRepository;
 import com.brainstudio.paystream.transaction.repository.TransactionRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -25,8 +29,9 @@ public class TransactionService {
 
     private final TransactionRepository repository;
     private final AccountServiceClient accountServiceClient;
-    private final EventPublisher eventPublisher;
     private final TransactionStateService transactionStateService;
+    private final OutboxRepository outboxRepository;
+    private final ObjectMapper objectMapper;
 
     public PaymentResponse initatePayment(PaymentRequest paymentRequest, String idempotencyKey,String jwt){
 
@@ -70,25 +75,22 @@ public class TransactionService {
         if(debitResult.equals(DebitResult.SUCCESS)){
             CreditResult creditResult = accountServiceClient.credit(paymentRequest.toAccountNumber(), paymentRequest.amount(),transaction.getTransactionReference(),jwt);
             if (creditResult.equals(CreditResult.SUCCESS)){
-               transactionStateService.recordTransaction(transaction);
+               transactionStateService.recordScreeningTransaction(transaction);
             }
             else {
-                transaction.setUpdatedAt(Instant.now());
                 transaction.setStatus(Status.FAILED);
                 transaction.setStatusReason("Transaction Failed : "+creditResult);
+                transactionStateService.recordFinalStatus(transaction);
                 accountServiceClient.credit(paymentRequest.fromAccountNumber(),
                         paymentRequest.amount(),
                         transaction.getTransactionReference()+"-REVERSAL",
                         jwt);
-                repository.save(transaction);
             }
         }
         else {
             transaction.setStatus(Status.FAILED);
             transaction.setStatusReason("Debit Failed : "+debitResult);
-            transaction.setUpdatedAt(Instant.now());
-
-            repository.save(transaction);
+            transactionStateService.recordFinalStatus(transaction);
         }
 
         return new PaymentResponse(transaction.getTransactionReference(),
@@ -103,5 +105,30 @@ public class TransactionService {
     private String generateTransactionReference(){
         long number = ThreadLocalRandom.current().nextLong(1_000_000_000L, 10_000_000_000L);
         return "TNX-" + number;
+    }
+
+    public void setNotificationUpdate(Transaction transaction){
+
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(Map.of(
+                    "transactionReference", transaction.getTransactionReference(),
+                    "fromAccountNumber", transaction.getFromAccountNumber(),
+                    "amount", transaction.getAmount(),
+                    "status", "SCREENING"));
+        } catch (JacksonException e) {
+            throw new RuntimeException("Failed to serialize event payload", e);
+        }
+
+        OutboxEvent event = OutboxEvent.builder()
+                .aggregateId(transaction.getId())
+                .topic("payment-events")
+                .createdAt(Instant.now())
+                .eventType(EventType.SCREENING_REQUESTED)
+                .payload(payload)
+                .build();
+
+        outboxRepository.save(event);
+
     }
 }

@@ -24,7 +24,7 @@ public class TransactionStateService {
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public void recordTransaction(Transaction transaction){
+    public void recordScreeningTransaction(Transaction transaction){
         transaction.setStatus(Status.SCREENING);
         transaction.setUpdatedAt(Instant.now());
         transactionRepository.save(transaction);
@@ -48,6 +48,79 @@ public class TransactionStateService {
                 .payload(payload)
                 .build();
 
+        outboxRepository.save(event);
+    }
+
+    @Transactional
+    public void recordFinalStatus(Transaction transaction){
+
+        transaction.setUpdatedAt(Instant.now());
+        transactionRepository.save(transaction);
+        OutboxEvent event =null;
+
+        if(transaction.getStatus().equals(Status.FAILED)){
+            String payload;
+            try {
+                payload = objectMapper.writeValueAsString(Map.of(
+                        "transactionReference", transaction.getTransactionReference(),
+                        "fromAccountNumber", transaction.getFromAccountNumber(),
+                        "amount", transaction.getAmount(),
+                        "status", "FAILED"));
+            } catch (JacksonException e) {
+                throw new RuntimeException("Failed to serialize event payload", e);
+            }
+
+             event = OutboxEvent.builder()
+                    .aggregateId(transaction.getId())
+                    .topic("notification-events")
+                    .createdAt(Instant.now())
+                    .eventType(EventType.PAYMENT_FAILED)
+                    .payload(payload)
+                    .build();
+
+        } else if (transaction.getStatus().equals(Status.HELD)) {
+            String payload;
+            try {
+                payload = objectMapper.writeValueAsString(Map.of(
+                        "transactionReference", transaction.getTransactionReference(),
+                        "fromAccountNumber", transaction.getFromAccountNumber(),
+                        "amount", transaction.getAmount(),
+                        "status", "HELD"));
+            } catch (JacksonException e) {
+                throw new RuntimeException("Failed to serialize event payload", e);
+            }
+
+             event = OutboxEvent.builder()
+                    .aggregateId(transaction.getId())
+                    .topic("notification-events")
+                    .createdAt(Instant.now())
+                    .eventType(EventType.PAYMENT_HELD)
+                    .payload(payload)
+                    .build();
+
+        }
+        else {
+            String payload;
+            try {
+                payload = objectMapper.writeValueAsString(Map.of(
+                        "transactionReference", transaction.getTransactionReference(),
+                        "fromAccountNumber", transaction.getFromAccountNumber(),
+                        "amount", transaction.getAmount(),
+                        "status", "SUCCESS"));
+            } catch (JacksonException e) {
+                throw new RuntimeException("Failed to serialize event payload", e);
+            }
+
+             event = OutboxEvent.builder()
+                    .aggregateId(transaction.getId())
+                    .topic("notification-events")
+                    .createdAt(Instant.now())
+                    .eventType(EventType.PAYMENT_SUCCEEDED)
+                    .payload(payload)
+                    .build();
+
+
+        }
         outboxRepository.save(event);
     }
 }
